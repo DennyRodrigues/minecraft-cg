@@ -678,6 +678,7 @@ const char *nomeDoTipo(int tipo);
 #include "novo/ferramentas.h"
 #include "novo/inimigos.h"
 #include "novo/chefe.h"
+#include "novo/tnt.h"
 #include "novo/efeitos.h"
 
 /* seminário: funções do mine.c que eram static e passaram a ser usadas

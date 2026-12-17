@@ -22,7 +22,8 @@ O jogo das aulas continua em `mine.c`. Todo o código novo está em arquivos pr�
 | `novo/ferramentas.c` | Quebra com tempo, rachaduras, picareta, espada, arco e a mão |
 | `novo/inimigos.c` | Sorteio do tipo de inimigo e o que os inimigos novos têm em comum |
 | `novo/arqueiro.c` | Arqueiro e flechas |
-| `novo/explosivo.c` | Explosivo e explosão |
+| `novo/explosivo.c` | Explosivo e explosão (a explosão serve também ao TNT) |
+| `novo/tnt.c` | TNT aceso: pavio, pisca, explosão e reação em cadeia |
 | `novo/objetivo.c` | Altar, entrega do ouro e a linha do objetivo no HUD |
 | `novo/chefe.c` | Invocação pelo T de basalto, o totem de basalto (o chefe) e as bolas de fogo |
 | `novo/efeitos.c` | Partículas e sons novos |
@@ -46,9 +47,9 @@ São cerca de 110 linhas marcadas `seminário`. Agrupadas:
 | Blocos novos | `celulaDaFace`, `passadaDoBloco`, `nomeDoTipo`, `corBloco`, `aplicaMaterial`, som por material e `converteRGBA` (alfa do gelo) perguntam ao `novo/blocos.c` no `default`; `blocoSolido` e a mira usam `blocoAtravessavel` e `ehLiquido` |
 | Plantas e tocha | os testes `tipo == PLANTA` viraram `ehPlanoCruzado(tipo)`; a tocha é desenhada sem iluminação |
 | Mundo | `alturaDoTerreno`, a coluna, os líquidos e a vegetação chamam `novo/bioma.c`; `altarEm` no cenário fixo |
-| Desenho | 4ª display list por pedaço (lava), `desenhaLava`, `desenhaRachadura`, `desenhaFlechas`, `desenhaBolasDeFogo`, a mão em primeira pessoa, as luzes das tochas |
+| Desenho | 4ª display list por pedaço (lava), `desenhaLava`, `desenhaRachadura`, `desenhaFlechas`, `desenhaBolasDeFogo`, `desenhaTNTAceso`, a mão em primeira pessoa, as luzes das tochas |
 | Inimigos | `sorteiaTipoInimigo` ao surgir; despacho em `atualizaInimigo` e `desenhaInimigo`; caixa por inimigo (`larguraDoInimigo`, `alturaDoInimigo`) na mira, no contato e ao colocar bloco; `inimigoQueSome` de dia; `inimigoDerrotado` ao morrer |
-| Barra e edição | `tiposItens` virou ponteiro; teclas 0 e B; espaço vazio; ferramentas não são colocadas; `usaAltar` e `verificaInvocacao` em `colocaBlocoMirado`; quebrar com tempo (`comecaQuebra`, `atualizaQuebra`) |
+| Barra e edição | `tiposItens` virou ponteiro; teclas 0 e B; espaço vazio; ferramentas não são colocadas; `usaAltar` e `verificaInvocacao` em `colocaBlocoMirado`; quebrar com tempo (`comecaQuebra`, `atualizaQuebra`); `atualizaTNT` a cada quadro |
 | Vida e telas | `danoAoJogador` no contato; dano de queda, cacto e lava; estados `ESTADO_MORTO` e `ESTADO_VITORIA` nos menus; véu vermelho, avisos e HUD do objetivo |
 | Efeitos | tipos de partícula novos em `emitir` e na atualização; mistura aditiva; o loop do som da lava |
 | Teclas e instruções | J, B e 0 no teclado e na tela de instruções |
@@ -59,11 +60,13 @@ Para deixar claro o que é do grupo e o que veio das aulas, e para não arriscar
 
 ---
 
-## 2. Blocos novos (8, com 1 transparente)
+## 2. Blocos novos (9, com 1 transparente)
 
 **Arquivos:** `novo/blocos.c`, `ferramentas/gera_atlas.py`
 
-O requisito pede 6; o grupo fez 8. Os 6 primeiros aparecem no mundo e no objetivo do ouro; os 2 últimos são as peças da invocação do totem (seção 9). Fora esses, a **tocha** (seção 3) e as **3 plantas** (seção 6) também são tipos novos.
+> **Como ver no jogo:** aperte **B** para a página 2 da barra e coloque com o botão direito o arenito (tecla 4), o cacto (5), a lava (6), o ouro (7), o altar (8) e o gelo (9). Na página 3 (**B** de novo), o basalto (tecla 4), a cabeça de pedra (5) e o TNT (6). Para ver a transparência, coloque o gelo sobre a água do lago perto do início e olhe através dele. No mundo, o arenito, o cacto, a lava e o ouro aparecem no deserto (tecla **J**), e o altar fica a poucos passos do início (tecla **H**).
+
+O requisito pede 6; o grupo fez 9. Os 6 primeiros aparecem no mundo e no objetivo do ouro; o basalto e a cabeça são as peças da invocação do totem (seção 9); o TNT explode (seção 4). Fora esses, a **tocha** (seção 3) e as **3 plantas** (seção 6) também são tipos novos.
 
 | Bloco | Detalhe |
 |---|---|
@@ -75,6 +78,7 @@ O requisito pede 6; o grupo fez 8. Os 6 primeiros aparecem no mundo e no objetiv
 | **Gelo** | **Semitransparente**: deixa ver a água por baixo |
 | Basalto | Pedra escura em colunas; 4 formam o T da invocação |
 | Cabeça de pedra | Rosto de totem com olhos em brasa, nos 4 lados; 3 em cima do T acordam o totem |
+| TNT | Clique com o botão esquerdo acende o pavio; explode em 3 s e acende os TNT vizinhos |
 
 Todos os tipos novos, com o número de cada um (`novo/blocos.h`):
 
@@ -86,11 +90,12 @@ Todos os tipos novos, com o número de cada um (`novo/blocos.h`):
 | 34, 35 | Picareta, espada | Só na mão e na barra, nunca no mundo |
 | 38 | Arco | Só na mão e na barra |
 | 36, 37 | Basalto, cabeça de pedra | Cubo |
+| 39 | TNT | Cubo; aceso, vira um objeto à parte que pisca e incha |
 
-Os tipos das aulas vão de 0 a 23, então os novos continuam do 24. `NUM_TIPOS` (o tamanho dos vetores indexados pelo tipo, como `contagem[]`) passou a 39.
+Os tipos das aulas vão de 0 a 23, então os novos continuam do 24. `NUM_TIPOS` (o tamanho dos vetores indexados pelo tipo, como `contagem[]`) passou a 40.
 
 ### Atlas de texturas
-O atlas das aulas tinha 4 × 4 células de 16 px (64 × 64). Não cabia mais nada, então ele passou a 8 × 8 (128 × 128). A constante `CELULAS_POR_LADO` foi de 4 para 8. O script `gera_atlas.py` copia as 11 células antigas sem mudar nenhum pixel e desenha as novas: arenito, cacto, lava, ouro, altar (com 7 variações que mostram o ouro entregue), gelo, tocha, as plantas, a picareta, a espada, 3 estágios de rachadura, o arco e, para o totem, o basalto e a cabeça de pedra. São 42 das 64 células.
+O atlas das aulas tinha 4 × 4 células de 16 px (64 × 64). Não cabia mais nada, então ele passou a 8 × 8 (128 × 128). A constante `CELULAS_POR_LADO` foi de 4 para 8. O script `gera_atlas.py` copia as 11 células antigas sem mudar nenhum pixel e desenha as novas: arenito, cacto, lava, ouro, altar (com 7 variações que mostram o ouro entregue), gelo, tocha, as plantas, a picareta, a espada, 3 estágios de rachadura, o arco, para o totem o basalto e a cabeça de pedra, e o TNT (lado e topo). São 44 das 64 células.
 
 ### Transparência do gelo
 O canal alfa vem da conversão do atlas (`converteRGBA` no `mine.c`). A célula do gelo recebe alfa `ALFA_GELO = 170`, cerca de 67% opaco. O gelo é desenhado na **passada translúcida**: os blocos semitransparentes são desenhados depois dos opacos, ordenados do mais distante ao mais próximo, com mistura `GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA` (cor final = α · cor do gelo + (1 − α) · o que está atrás).
@@ -108,7 +113,7 @@ A barra tem 10 espaços (teclas 1 a 9 e 0) e 3 páginas, trocadas em ciclo pela 
 |---|---|
 | 1 | Os blocos das aulas e a flor amarela |
 | 2 | Picareta, espada, arco, arenito, cacto, lava, minério de ouro, altar, gelo e tocha |
-| 3 | Arbusto seco, flor vermelha, cogumelo, basalto e cabeça de pedra |
+| 3 | Arbusto seco, flor vermelha, cogumelo, basalto, cabeça de pedra e TNT |
 
 O jogo começa com 5 de cada bloco novo (`ITENS_INICIAIS` em `novo/blocos.h`), inclusive o minério de ouro: os 5 iniciais já bastam para o objetivo (um por clique no altar), e o ouro do deserto serve para mostrar a mineração. A picareta, a espada e o arco começam com 1 (as flechas não acabam).
 
@@ -121,6 +126,8 @@ Como funciona: `tiposItens`, no `mine.c`, deixou de ser um vetor e virou um **po
 ## 3. Bloco que emite luz: a tocha
 
 **Arquivo:** `novo/tochas.c`
+
+> **Como ver no jogo:** aperte **N** para a noite, escolha a tocha (página 2, tecla 0) e coloque algumas no chão e numa parede. Os blocos em volta ficam alaranjados, a luz tremula, e brasas sobem da chama. Coloque 5 ou mais tochas: só as 4 mais próximas iluminam; andando, a luz "passa" de uma para outra.
 
 A tocha é desenhada como planta (planos cruzados) e **sem iluminação**, para aparecer acesa mesmo no escuro. A luz que ela joga nos blocos em volta usa as luzes do OpenGL.
 
@@ -147,9 +154,11 @@ A iluminação do pipeline fixo é calculada nos **vértices** (Gouraud) e inter
 
 ---
 
-## 4. Inimigos novos: arqueiro e explosivo
+## 4. Inimigos novos: arqueiro e explosivo (e o TNT)
 
 **Arquivos:** `novo/inimigos.c`, `novo/arqueiro.c`, `novo/explosivo.c`
+
+> **Como ver no jogo:** aperte **N** para a noite e espere: os inimigos surgem em volta do personagem, sorteados entre zumbi, arqueiro e explosivo. O **arqueiro** fica a distância e atira flechas que fazem uma curva no ar (ande de lado para vê-las passar). O **explosivo** corre até você; perto, para, pisca em branco cada vez mais rápido, incha e explode, abrindo uma cratera. Afaste-se durante o pavio para ver o pavio apagar.
 
 São os 2 do requisito; surgem à noite, sorteados no lugar do zumbi. Há ainda um terceiro inimigo novo, o **totem de basalto**, que não surge sozinho: é invocado pelo jogador (seção 9).
 
@@ -190,11 +199,24 @@ São os 2 do requisito; surgem à noite, sorteados no lugar do zumbi. Há ainda 
   - **incha** até 25%: o corpo é escalado em volta do próprio centro (translada o centro para a origem, escala, devolve: a ordem das transformações da semana 3);
   - solta faíscas, e o brilho em cima fica mais forte.
 
+### TNT
+
+**Arquivos:** `novo/tnt.c` (o pavio e o desenho), `novo/explosivo.c` (a explosão, a mesma do explosivo)
+
+> **Como ver no jogo:** **B** duas vezes (página 3), tecla **6**, coloque um TNT com o botão direito. Clique nele com o botão **esquerdo**: o bloco começa a piscar e inchar, solta faíscas e o chiado do pavio, e em 3 s explode. Para a **reação em cadeia**, coloque uma fileira de TNT, um ao lado do outro, e acenda só o da ponta. O TNT também acende se uma explosão (do explosivo ou de outro TNT) ou uma bola de fogo do totem o atingir.
+
+- **Aceso, o TNT deixa de ser bloco.** Ao acender, `acendeTNT` tira o bloco do mundo (com `registraAlteracao`) e o põe numa lista de até 16 TNT acesos, com posição e tempo de pavio. Motivo: o bloco fica gravado na display list do pedaço, e regravar o pedaço a cada quadro só para piscar seria caro. Como objeto à parte, ele é desenhado sozinho com `caixa(TNT, ...)`, e o pedaço só é regravado uma vez.
+- **Pisca e incha**, como o explosivo: a frequência do pisca sobe de 3 para 12 Hz à medida que o pavio acaba, e o cubo cresce até 15% em volta do próprio centro (translada, escala, devolve).
+- **A explosão é a mesma do explosivo.** O código da explosão virou a função pública `explosaoEm(x, y, z, raio, fonte)`; o explosivo chama com raio 2,6, o TNT com 3,2. A cratera, o dano com queda linear e as partículas são os mesmos.
+- **Reação em cadeia.** Quando a cratera encontra um TNT, em vez de apagá-lo, chama `acendeTNT` com **pavio curto** (0,5 s em vez de 3 s). Então os TNT vizinhos explodem um depois do outro, em onda, e não todos no mesmo quadro. O TNT que explode sai da lista **antes** de chamar `explosaoEm`, para a lista poder receber os que essa explosão acendeu.
+
 ---
 
 ## 5. Bioma procedural: o deserto
 
 **Arquivo:** `novo/bioma.c`
+
+> **Como ver no jogo:** aperte **J**: o personagem vai ao deserto mais próximo. Olhe a borda do deserto: o terreno desce em rampa das colinas para as dunas, sem degrau. Os lagos congelados aparecem nas regiões frias, longe do deserto. Para mostrar que a geração é determinística, rode `./mine 35` duas vezes: o mesmo deserto no mesmo lugar.
 
 ### Um segundo ruído: a temperatura
 O relevo das aulas vem de um ruído de valor lido no canal do terreno. O bioma vem de um **segundo ruído, independente**, lido em outro canal da função de espalhamento `espalha(x, z, canal)`. Como o canal entra na conta do hash, o mesmo (x, z) dá valores sem relação em canais diferentes: o clima não depende do relevo.
@@ -227,6 +249,8 @@ A tecla **J** leva ao deserto mais próximo (busca em anéis crescentes, evitand
 
 **Arquivos:** `novo/blocos.c`, `novo/bioma.c`
 
+> **Como ver no jogo:** o arbusto seco aparece no deserto (**J**); a flor vermelha e o cogumelo, na grama, perto do início. Ou coloque-os pela página 3 da barra (teclas 1 a 3) e ande através deles: são dois planos cruzados em X, e não bloqueiam a passagem.
+
 Arbusto seco (deserto), flor vermelha e cogumelo (grama). São desenhados como a flor das aulas: dois quadrados cruzados em X, com a textura recortada pelo magenta do atlas (teste de alfa). A flor amarela das aulas, que usava a textura da folha, ganhou célula própria. A função `ehPlanoCruzado` substituiu os testes `tipo == PLANTA` no `mine.c`, então qualquer tipo marcado como plano na tabela é desenhado assim.
 
 ---
@@ -234,6 +258,8 @@ Arbusto seco (deserto), flor vermelha e cogumelo (grama). São desenhados como a
 ## 7. Vida, dano, queda e morte
 
 **Arquivos:** `novo/vida.c`, `novo/telas.c`
+
+> **Como ver no jogo:** suba num morro e caia de mais de 3 blocos: perde corações, e a tela fica vermelha por um instante. Encoste num cacto ou entre na lava (no deserto, ou coloque pela barra) até a vida acabar: aparece a tela **VOCÊ MORREU** com a causa, e **Renascer** volta ao início com a vida cheia.
 
 - A barra de vida são os 10 corações das aulas (20 de vida).
 - `danoAoJogador(quantidade, causa, ignoraInvulneravel)` reúne todo dano: zumbi, flecha, explosão, queda, cacto, lava e o totem (tremor, contato e bolas de fogo). Ela guarda a causa, que aparece na tela de morte.
@@ -255,6 +281,8 @@ Arbusto seco (deserto), flor vermelha e cogumelo (grama). São desenhados como a
 O requisito pede 2; fizemos 3.
 
 **Arquivo:** `novo/ferramentas.c`
+
+> **Como ver no jogo:** com a mão vazia (página 3, tecla 7), segure o botão esquerdo numa pedra: as rachaduras crescem e ela quebra em 2,5 s. Repita com a picareta (página 2, tecla 1): 0,5 s. À noite, bata num zumbi à mão (3 golpes) e com a espada (tecla 2, 2 golpes). Com o arco (tecla 3), segure o botão direito, veja a barrinha encher abaixo da mira, e solte. Aperte **V** para ver tudo também em terceira pessoa, na mão do boneco.
 
 ### Quebrar leva tempo
 Nas aulas, um clique quebrava o bloco na hora. Agora:
@@ -307,6 +335,8 @@ Há dois jeitos de vencer, e qualquer um abre a mesma tela **Vitória!**, com um
 
 ### Caminho 1: o ouro no altar
 
+> **Como ver no jogo:** aperte **H** e ache o altar, a poucos passos do início (um bloco escuro com 5 encaixes vazios). Selecione o ouro (página 2, tecla 7) e clique com o botão direito no altar 5 vezes: a cada clique, o sino toca, um encaixe se enche de ouro e o HUD sobe (1/5, 2/5...). No 5º, a tela **Vitória!**.
+
 - O **altar** fica sempre na coluna (13, 13), perto do início, em qualquer semente. Ele faz parte do "cenário fixo", como a casinha e a fogueira.
 - O ouro é recolhido como qualquer bloco: quebrado com a picareta, cai como item e entra na contagem.
 - Com o **ouro na mão** (página 2, tecla 7) e o **botão direito no altar**, o jogador entrega **um ouro por clique**: o sino toca, um encaixe do altar se enche, e a vitória vem no 5º. (Na primeira versão, um clique entregava todo o ouro carregado; como o jogo começa com 5, o primeiro clique já dava a vitória.) Com outro item na mão, o clique no altar é um clique comum (coloca o bloco encostado nele, puxa o arco): `usaAltar` só age se `itemNaMao() == MINERIO_OURO`.
@@ -317,6 +347,8 @@ Há dois jeitos de vencer, e qualquer um abre a mesma tela **Vitória!**, com um
 ### Caminho 2: o totem de basalto
 
 **Arquivo:** `novo/chefe.c`
+
+> **Como ver no jogo** (num jogo novo, ou depois de usar o **Continuar**): num lugar aberto, pegue o basalto (página 3, tecla 4) e monte o T: 1 basalto no chão e 3 em fila em cima dele, o do meio sobre o primeiro. Pegue a cabeça de pedra (tecla 5) e ponha uma em cima de cada basalto da fila. Na 3ª, o totem acorda com fogo e um estrondo, e a barra de vida aparece no alto da tela. Afaste-se para ver as bolas de fogo; fique perto para ver o salto e o tremor. Derrote-o com a espada ou com o arco.
 
 Os blocos da invocação são o **basalto** (pedra escura em colunas) e a **cabeça de pedra** (um rosto de totem, com olhos em brasa, nos 4 lados). Os dois estão na página 3 da barra (teclas 4 e 5), 5 de cada: o T gasta 4 basaltos e 3 cabeças.
 
@@ -348,6 +380,8 @@ Uma barra de vida aparece no alto da tela enquanto ele está acordado. Ao morrer
 ## 10. Efeito com shader: lava animada
 
 **Arquivo:** `novo/lava.c`
+
+> **Como ver no jogo:** aperte **J** e ache uma poça de lava no deserto, ou coloque a lava da barra (página 2, tecla 6). Fique parado olhando: as manchas se esticam e se fundem devagar. Numa poça grande, o desenho é contínuo de um bloco para o outro. Aperte **N**: a lava continua brilhando à noite.
 
 A lava tem uma passada de desenho própria e uma 4ª display list por pedaço (as aulas tinham 3: opacos, recorte e translúcidos).
 
@@ -381,23 +415,37 @@ O de vértice roda uma vez por vértice; o de fragmento, uma vez por pixel cober
 - As duas usam **mistura aditiva** (`GL_SRC_ALPHA, GL_ONE`): a cor é somada ao que está atrás, e o centro fica brilhante, como luz.
 - O **totem** reaproveita os efeitos, sem tipo novo: explosão e poeira ao acordar, poeira no pouso, rastro de brasas atrás das bolas de fogo, uma explosão pequena quando elas acertam, e explosão com faíscas ao morrer.
 
+**Como ver cada partícula no jogo:**
+
+| Partícula | Onde e quando aparece | Como provocar |
+|---|---|---|
+| Explosão (grande) | Quando o **explosivo** explode | **N** para a noite, espere um explosivo e deixe-o chegar perto: ele acende o pavio e explode |
+| Explosão (grande) | Quando o **totem** acorda e quando morre | Monte o T de basalto com 3 cabeças (seção 9) e derrote o totem |
+| Explosão (grande) | Quando um **TNT** explode | Página 3, tecla 6: coloque o TNT e clique nele com o botão esquerdo; espere 3 s |
+| Faíscas | No pavio do **TNT** aceso e do explosivo | Acenda um TNT e olhe para ele |
+| Explosão (pequena) | Quando uma **bola de fogo** do totem acerta você ou um bloco | Com o totem acordado, afaste-se mais de 3 blocos |
+| Brasas | Saindo das **tochas** próximas | **N** para a noite, coloque uma tocha (página 2, tecla 0) e olhe para ela |
+| Brasas | Saindo da **lava** próxima | **J** para o deserto, ache uma poça de lava; ou coloque a lava da barra (página 2, tecla 6) |
+| Brasas | No **altar**, a cada ouro entregue | Ouro na mão, botão direito no altar |
+| Brasas | Rastro atrás das **bolas de fogo** do totem | Totem acordado, você longe dele |
+
 ### Sons (12, sintetizados do zero)
 O requisito pede 5; fizemos 12. O script `ferramentas/gera_sons.py` gera os arquivos com Python puro (sem bibliotecas):
 
-| Som | Quando toca | Como é feito |
-|---|---|---|
-| `arco.wav` | Arqueiro ou personagem dispara | Nota grave com harmônicos (corda) que cai de tom, e um sopro de ruído |
-| `flecha_acerto.wav` | Flecha acerta um bloco, o personagem ou um inimigo | "Toc" grave curtíssimo e um estalo |
-| `pavio.wav` | Explosivo acende o pavio | Chiado que cresce, com crepitações sorteadas |
-| `explosao.wav` | Explosão | Ruído muito filtrado, seno grave que cai de tom e um estalo |
-| `vitoria.wav` | Vitória | Arpejo subindo (dó, mi, sol, dó) e o acorde |
-| `lava.wav` | Contínuo e posicional, da lava mais próxima | Rumor grave e bolhas que sobem de tom, em laço |
-| `puxar_arco.wav` | Personagem começa a puxar o arco | Estalinhos cada vez mais rápidos e agudos (a madeira cedendo) |
-| `ouro_entregue.wav` | Ouro entregue no altar | Sino: parciais **inarmônicas** (2,76f, 5,40f, 8,93f) |
-| `totem_desperta.wav` | O totem acorda | Rumor que **cresce** devagar e um gemido que desce de tom, com vibrato |
-| `totem_pouso.wav` | O totem pousa (tremor) | Seno grave que cai depressa de 80 para 30 Hz e ruído grave |
-| `bola_fogo.wav` | O totem cospe fogo | Ruído com um filtro que **abre e fecha** |
-| `totem_desmorona.wav` | O totem morre | Rumor e dezenas de "tocs" de pedra, mais densos no começo |
+| Som | Quando toca | Como provocar | Como é feito |
+|---|---|---|---|
+| `arco.wav` | Arqueiro ou personagem dispara | À noite, perto de um arqueiro; ou solte uma flecha com o arco (página 2, tecla 3) | Nota grave com harmônicos (corda) que cai de tom, e um sopro de ruído |
+| `flecha_acerto.wav` | Flecha acerta um bloco, o personagem ou um inimigo | Atire com o arco numa parede | "Toc" grave curtíssimo e um estalo |
+| `pavio.wav` | Explosivo ou TNT acende o pavio | Clique com o botão esquerdo num TNT; ou, à noite, deixe um explosivo chegar perto | Chiado que cresce, com crepitações sorteadas |
+| `explosao.wav` | Explosão do explosivo ou do TNT; o totem acordando e morrendo | Espere o pavio do TNT acabar | Ruído muito filtrado, seno grave que cai de tom e um estalo |
+| `vitoria.wav` | Vitória | 5º ouro no altar, ou o totem derrotado | Arpejo subindo (dó, mi, sol, dó) e o acorde |
+| `lava.wav` | Contínuo e posicional, da lava mais próxima | Chegue perto de uma poça de lava e depois se afaste: o volume cai | Rumor grave e bolhas que sobem de tom, em laço |
+| `puxar_arco.wav` | Personagem começa a puxar o arco | Arco na mão, segure o botão direito | Estalinhos cada vez mais rápidos e agudos (a madeira cedendo) |
+| `ouro_entregue.wav` | Cada ouro entregue no altar (do 1º ao 4º) | Ouro na mão, botão direito no altar | Sino: parciais **inarmônicas** (2,76f, 5,40f, 8,93f) |
+| `totem_desperta.wav` | O totem acorda | Ponha a 3ª cabeça no T de basalto | Rumor que **cresce** devagar e um gemido que desce de tom, com vibrato |
+| `totem_pouso.wav` | O totem pousa (tremor) | Fique perto do totem | Seno grave que cai depressa de 80 para 30 Hz e ruído grave |
+| `bola_fogo.wav` | O totem cospe fogo | Afaste-se mais de 3 blocos do totem | Ruído com um filtro que **abre e fecha** |
+| `totem_desmorona.wav` | O totem morre | Zere a barra de vida dele | Rumor e dezenas de "tocs" de pedra, mais densos no começo |
 
 Técnicas usadas:
 - **Envelope**: a amplitude ao longo do tempo; um impacto decai como `exp(−t/τ)`.
@@ -456,12 +504,13 @@ As teclas das aulas continuam iguais; as mais úteis na demonstração são **N*
 
 ## 13. Roteiro de demonstração
 
-1. Apertar **B**: a página 2 da barra, com as ferramentas e os blocos novos; **B** de novo mostra as plantas novas, o basalto e a cabeça de pedra.
+1. Apertar **B**: a página 2 da barra, com as ferramentas e os blocos novos; **B** de novo mostra as plantas novas, o basalto, a cabeça de pedra e o TNT.
 2. Segurar o botão esquerdo numa pedra com a mão vazia e depois com a picareta: as rachaduras e a diferença de tempo.
 3. **N** para a noite e colocar tochas: a luz alaranjada em volta e as brasas.
 4. **J** para ir ao deserto: dunas, cactos, arbustos secos, poças de lava com o shader e o som da lava.
 5. Encostar num cacto, cair de um morro alto ou entrar na lava até morrer: a tela de morte e o **Renascer**.
 6. À noite, enfrentar o arqueiro (flechas em arco) e o explosivo (pavio e cratera), com a espada e, de longe, com o arco (página 2, tecla 3).
+   Depois, de dia, uma fileira de TNT (página 3, tecla 6): acender o da ponta com o botão esquerdo e se afastar para ver a reação em cadeia.
 7. Quebrar ouro com a picareta, voltar ao início com **H** e, com o ouro na mão (página 2, tecla 7), clicar com o botão direito no altar: cada clique entrega um ouro, toca o sino e enche um encaixe do altar; no 5º, a vitória.
 8. (Outro caminho, num jogo novo) Na página 3, montar um T de basalto e pôr as 3 cabeças de pedra em cima: o totem acorda. Derrotá-lo com a espada dá a vitória.
 
@@ -477,7 +526,9 @@ As teclas das aulas continuam iguais; as mais úteis na demonstração são **N*
 | Como o arqueiro sabe o ângulo do tiro? | Equação do lançamento oblíquo resolvida para θ | `novo/arqueiro.c`, função `atira` |
 | Por que a flecha anda em subpassos? | Para não atravessar blocos entre dois quadros | `atualizaFlechas` |
 | Por que dois limites no pavio? | Histerese: evita acender e apagar a cada quadro | `atualizaExplosivo` |
-| Como a cratera continua depois de sair e voltar? | `registraAlteracao`, como os blocos quebrados | `explode` |
+| Como a cratera continua depois de sair e voltar? | `registraAlteracao`, como os blocos quebrados | `explosaoEm` |
+| Como funciona a reação em cadeia do TNT? | A cratera não apaga o TNT: acende com pavio curto (0,5 s), e a onda passa de um para o outro | `explosaoEm`, `acendeTNT` |
+| Por que o TNT aceso não é mais um bloco? | Piscar dentro da display list obrigaria a regravar o pedaço a cada quadro | `novo/tnt.c` |
 | Como o bioma é escolhido? | Segundo ruído, em outro canal, de frequência baixa | `novo/bioma.c` |
 | Por que o mundo continua igual com a mesma semente? | Todo sorteio é `espalha(x, z, canal)`, nunca `rand()` | `novo/bioma.c` |
 | Como a borda do deserto não fica em degrau? | Mistura linear das alturas com peso suave | `alturaComBioma` |

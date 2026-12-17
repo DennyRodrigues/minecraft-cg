@@ -3,9 +3,11 @@
  * de quatro patas, com uma fenda em brasa no dorso. Corre até o
  * personagem, acende o "pavio" (a fenda) e explode, abrindo uma cratera.
  *
+ * A explosão (explosaoEm) também serve ao bloco de TNT (novo/tnt.c).
+ *
  * Usa do mine.c: caixa, blocoNoMundo, colocaBloco, registraAlteracao,
  * inimigos[], velocidadeY; e de novo/: moveInimigo, danoAoJogador,
- * efeitoExplosao (partículas e som).
+ * efeitoExplosao (partículas e som), acendeTNT.
  */
 
 #include "../jogo.h"
@@ -15,7 +17,7 @@
 #define DISTANCIA_CANCELA    4.5f   /* o personagem fugiu: apaga o pavio */
 #define TEMPO_PAVIO          1.5f   /* s do pavio aceso até explodir */
 #define RAIO_CRATERA         2.6f   /* blocos destruídos até esta distância */
-#define RAIO_DANO            5.0f   /* dano no personagem até esta distância */
+#define ALCANCE_DO_DANO      2.4f   /* o dano vai RAIO_CRATERA + isto além (5,0) */
 #define DANO_EXPLOSAO        16     /* no centro; cai com a distância */
 
 #define PERSEGUINDO 0               /* valores de e->estado */
@@ -31,10 +33,12 @@
 /*    registraAlteracao, como o que o personagem quebra: a cratera    */
 /*    continua lá quando o pedaço é descartado e gerado de novo       */
 /*    (semana 12). Ficam intactos a água e a lava (líquidos), o altar */
-/*    (o objetivo) e o andar 0 (o fundo do mundo).                    */
+/*    (o objetivo) e o andar 0 (o fundo do mundo). Um bloco de TNT no */
+/*    raio não some: é ACESO com pavio curto (novo/tnt.c), e explode  */
+/*    logo depois: a reação em cadeia.                                */
 /*                                                                    */
 /* 2. Dano com QUEDA LINEAR: no centro, DANO_EXPLOSAO; na borda       */
-/*    (RAIO_DANO), zero:                                              */
+/*    (RAIO_DANO = raio da cratera + ALCANCE_DO_DANO), zero:          */
 /*                                                                    */
 /*        dano = DANO_EXPLOSAO · (1 - d / RAIO_DANO)                  */
 /*                                                                    */
@@ -47,10 +51,14 @@
 /*    ficam com vida 0 e saem do vetor em removeInimigosMortos.       */
 /* ------------------------------------------------------------------ */
 
-static void explode(Inimigo *e)
+/* A explosão em si, num ponto qualquer: usada pelo explosivo e pelo
+   bloco de TNT (novo/tnt.c). raio é o da cratera; o dano vai até
+   raio + ALCANCE_DO_DANO. fonte é o inimigo que explodiu (não leva o
+   próprio dano), ou NULL. */
+void explosaoEm(float cx, float cy, float cz, float raio, const Inimigo *fonte)
 {
-    float cx = e->x, cy = e->y + 0.6f, cz = e->z;
-    int r = (int)ceilf(RAIO_CRATERA), dx, dy, dz, i;
+    float raioDano = raio + ALCANCE_DO_DANO;
+    int r = (int)ceilf(raio), dx, dy, dz, i;
     float pdx, pdy, pdz, d;
 
     for (dx = -r; dx <= r; dx++)
@@ -60,22 +68,25 @@ static void explode(Inimigo *e)
                 float ex = x + 0.5f - cx, ey = y + 0.5f - cy, ez = z + 0.5f - cz;
                 int tipo;
 
-                if (ex * ex + ey * ey + ez * ez > RAIO_CRATERA * RAIO_CRATERA) continue;
+                if (ex * ex + ey * ey + ez * ez > raio * raio) continue;
                 if (y <= 0) continue;
                 tipo = blocoNoMundo(x, y, z);
                 if (tipo == VAZIO || ehLiquido(tipo) || tipo == ALTAR) continue;
+                if (tipo == TNT) {          /* reação em cadeia: acende, */
+                    acendeTNT(x, y, z, 1);  /* com pavio curto, em vez de sumir */
+                    continue;
+                }
                 colocaBloco(VAZIO, x, y, z);
                 registraAlteracao(x, y, z, VAZIO);
             }
 
-    e->vida = 0;                            /* sai do vetor depois */
     efeitoExplosao(cx, cy, cz);             /* partículas e som (efeitos.c) */
 
     /* personagem: distância do centro da explosão ao centro do corpo */
     pdx = jogadorX - cx;  pdy = jogadorY + 0.9f - cy;  pdz = jogadorZ - cz;
     d = sqrtf(pdx * pdx + pdy * pdy + pdz * pdz);
-    if (d < RAIO_DANO) {
-        int dano = (int)ceilf(DANO_EXPLOSAO * (1.0f - d / RAIO_DANO));
+    if (d < raioDano) {
+        int dano = (int)ceilf(DANO_EXPLOSAO * (1.0f - d / raioDano));
         if (!danoAoJogador(dano, "Pego por uma explosão", 1))
             velocidadeY = 7.0f;             /* arremessado para cima */
     }
@@ -84,10 +95,10 @@ static void explode(Inimigo *e)
         Inimigo *o = &inimigos[i];
         float ox = o->x - cx, oz = o->z - cz, od;
 
-        if (o == e || o->vida <= 0) continue;
+        if (o == fonte || o->vida <= 0) continue;
         od = sqrtf(ox * ox + (o->y + 0.9f - cy) * (o->y + 0.9f - cy) + oz * oz);
-        if (od >= RAIO_DANO) continue;
-        o->vida -= (int)ceilf(DANO_EXPLOSAO * (1.0f - od / RAIO_DANO));
+        if (od >= raioDano) continue;
+        o->vida -= (int)ceilf(DANO_EXPLOSAO * (1.0f - od / raioDano));
         o->ferido = 0.3f;
         if (od > 0.01f) {
             o->kx = ox / od * 9.0f;
@@ -95,6 +106,12 @@ static void explode(Inimigo *e)
         }
         o->vy = 6.0f;
     }
+}
+
+static void explode(Inimigo *e)
+{
+    e->vida = 0;                            /* sai do vetor depois */
+    explosaoEm(e->x, e->y + 0.6f, e->z, RAIO_CRATERA, e);
 }
 
 /* ------------------------------------------------------------------ */

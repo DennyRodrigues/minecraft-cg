@@ -209,8 +209,12 @@ void atualizaBolasDeFogo(float dt)
                 danoAoJogador(DANO_FOGO, "Queimado pelo totem de basalto", 0);
                 some = 1;
             } else if (blocoSolido((int)floorf(b->x), (int)floorf(b->y),
-                                   (int)floorf(b->z)))
+                                   (int)floorf(b->z))) {
+                int bx = (int)floorf(b->x), by = (int)floorf(b->y), bz = (int)floorf(b->z);
+                if (blocoNoMundo(bx, by, bz) == TNT)    /* o fogo acende o TNT */
+                    acendeTNT(bx, by, bz, 0);
                 some = 1;
+            }
         }
         if (some) {
             emitir(S11_EXPLOSAO, b->x, b->y, b->z, 10, 1.0f, 0.6f, 0.2f);

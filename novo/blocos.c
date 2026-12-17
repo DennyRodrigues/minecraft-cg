@@ -94,6 +94,9 @@ static const TipoNovo tabela[] = {
     /* ARCO: a terceira arma, como a picareta e a espada (só na mão) */
     { CEL_ARCO, CEL_ARCO, CEL_ARCO,
       PASSADA_RECORTE, 0, 1, "Arco", "madeira", .55f, .36f, .18f },
+    /* TNT: cubo comum no mundo; aceso, vira objeto à parte (tnt.c) */
+    { CEL_TNT_TOPO, CEL_TNT_LADO, CEL_TNT_TOPO,
+      PASSADA_OPACA, 0, 0, "TNT", "areia", .80f, .20f, .15f },
 };
 
 #define NUM_NOVOS ((int)(sizeof tabela / sizeof tabela[0]))
@@ -291,7 +294,7 @@ void desenhaIconePlano(int tipo, float x, float y, float lado)
 /*                                                                    */
 /*   página 1  os blocos das aulas e a flor amarela                   */
 /*   página 2  picareta, espada e arco, e os blocos novos             */
-/*   página 3  as plantas novas, o basalto e a cabeça (o resto vazio) */
+/*   página 3  plantas novas, basalto, cabeça e TNT (o resto vazio)   */
 /*                                                                    */
 /* Como funciona: no mine.c, tiposItens deixou de ser o vetor e virou */
 /* um PONTEIRO para o vetor da página atual. Todo código que lê       */
@@ -306,8 +309,8 @@ static const int paginaNova[NUM_ITENS] = {
 };
 
 static const int paginaPlantas[NUM_ITENS] = {
-    ARBUSTO_SECO, FLOR_VERMELHA, COGUMELO, BASALTO, CABECA,
-    VAZIO, VAZIO, VAZIO, VAZIO, VAZIO
+    ARBUSTO_SECO, FLOR_VERMELHA, COGUMELO, BASALTO, CABECA, TNT,
+    VAZIO, VAZIO, VAZIO, VAZIO
 };
 
 static const int *const paginas[NUM_PAGINAS] = {

@@ -9,7 +9,7 @@
  *   - 3 plantas novas em planos cruzados: ARBUSTO_SECO, FLOR_VERMELHA e
  *     COGUMELO
  *   - (extra) BASALTO e CABECA, as peças da invocação do chefe
- *     (novo/chefe.c)
+ *     (novo/chefe.c), e TNT, o bloco que explode (novo/tnt.c)
  *
  * Este arquivo é incluído pelo jogo.h, logo depois dos tipos das aulas
  * (VAZIO a MACA, de 0 a 23), por isso a numeração continua do 24. O
@@ -38,8 +38,9 @@
 #define BASALTO        36   /* pedra escura: o T da invocação (novo/chefe.c) */
 #define CABECA         37   /* cabeça de pedra: 3 em cima do T acordam o chefe */
 #define ARCO           38   /* arma de longe: puxar e soltar (novo/ferramentas.c) */
+#define TNT            39   /* explode: o clique acende o pavio (novo/tnt.c) */
 
-#define NUM_TIPOS      39   /* tamanho dos vetores indexados pelo tipo */
+#define NUM_TIPOS      40   /* tamanho dos vetores indexados pelo tipo */
 
 /* ------------------------------------------------------------------ */
 /* Células novas do atlas (o atlas passou de 4 x 4 para 8 x 8; as 11  */
@@ -71,6 +72,8 @@
 #define CEL_CABECA_FRENTE 39 /* o rosto nos 4 lados: um totem olha para */
 #define CEL_CABECA_TOPO  40  /* todas as direções                      */
 #define CEL_ARCO         41
+#define CEL_TNT_LADO     42
+#define CEL_TNT_TOPO     43
 
 #define ALFA_GELO 170        /* 0,67: mais opaco que o vidro (0,4) */
 
@@ -98,7 +101,7 @@ void desenhaIconePlano(int tipo, float x, float y, float lado);
 /* ------------------------------------------------------------------ */
 /* Barra de itens com três páginas (tecla B, em ciclo). Página 1: os  */
 /* blocos das aulas e a flor; página 2: ferramentas e blocos novos;   */
-/* página 3: as plantas novas, o basalto e a cabeça de pedra.        */
+/* página 3: plantas novas, basalto, cabeça de pedra e TNT.          */
 /* ------------------------------------------------------------------ */
 #define NUM_PAGINAS 3
 extern int paginaBarra;                     /* 0, 1 ou 2 */

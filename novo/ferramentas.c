@@ -95,6 +95,11 @@ static float tempoDeQuebra(int tipo, int ferramenta)
 
 void comecaQuebra(void)
 {
+    if (blocoNoMundo(alvo.x, alvo.y, alvo.z) == TNT) {  /* TNT não quebra: */
+        acendeTNT(alvo.x, alvo.y, alvo.z, 0);           /* acende (tnt.c) */
+        iniciaGolpe();
+        return;
+    }
     botaoPreso = 1;
     progresso = 0.0f;
     espera = 0.0f;

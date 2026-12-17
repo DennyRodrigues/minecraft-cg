@@ -4577,6 +4577,7 @@ static void atualizaJogo(void)
     atualizaQuebra(dt);         /* seminário: progresso da quebra, com a mira
                                    já atualizada (novo/ferramentas.c) */
     atualizaEfeitos(dt);        /* seminário: brasas da lava e das tochas */
+    atualizaTNT(dt);            /* seminário: pavio do TNT aceso */
 
     glutPostRedisplay();
 }
@@ -5356,6 +5357,7 @@ void desenha(void)
             desenhaInimigo(&inimigos[i]);
         desenhaFlechas();                   /* seminário: flechas do arqueiro */
         desenhaBolasDeFogo();               /* seminário: fogo do totem */
+        desenhaTNTAceso();                  /* seminário: TNT piscando */
         if (modoCamera == TERCEIRA_PESSOA)
             desenhaJogador();
         s11_draw_opacas();                  /* fragmentos, antes da transparência */

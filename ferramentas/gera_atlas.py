@@ -26,6 +26,7 @@ A numeração das células precisa bater com os #define CEL_ do jogo:
 células 0 a 10 em jogo.h, 11 em diante em novo/blocos.h.
 """
 
+import math
 import random
 import sys
 import zlib
@@ -418,6 +419,43 @@ def arco():
     return g
 
 
+def tnt_lado():
+    """TNT: um feixe de bananas de dinamite vermelhas, em pé, amarradas
+    por duas voltas de corda."""
+    g = nova()
+    r = random.Random(42)
+    for x in range(T):
+        banana = x // 4                       # 4 bananas de 4 pixels
+        borda = x % 4 in (0, 3)
+        base = (176, 38, 30) if banana % 2 == 0 else (196, 52, 38)
+        for y in range(T):
+            c = varia(base, r.randint(-8, 8))
+            if borda:
+                c = (120, 24, 20)             # sombra entre as bananas
+            g[y][x] = c
+    for y in (4, 5, 10, 11):                  # as voltas de corda
+        for x in range(T):
+            g[y][x] = (150, 120, 70) if (x + y) % 3 else (110, 86, 48)
+    return g
+
+
+def tnt_topo():
+    """Topo: as pontas das bananas (círculos claros com o miolo de
+    pólvora) e o pavio no meio."""
+    g = nova()
+    ruido(g, (150, 34, 28), 6, 43)
+    for cy in (3.5, 11.5):
+        for cx in (3.5, 11.5):
+            for y in range(T):
+                for x in range(T):
+                    d = math.hypot(x - cx, y - cy)
+                    if d < 3.0:
+                        g[y][x] = (200, 190, 170) if d > 1.6 else (60, 54, 50)
+    for x, y in ((7, 7), (8, 7), (7, 8), (8, 8), (8, 6), (9, 5)):
+        g[y][x] = (40, 36, 34)                # o pavio
+    return g
+
+
 def espada():
     """Espada: lâmina na diagonal, guarda e cabo."""
     g = nova()
@@ -484,6 +522,7 @@ def main():
         (37, basalto_lado()), (38, basalto_topo()),
         (39, cabeca_frente()), (40, cabeca_topo()),
         (41, arco()),
+        (42, tnt_lado()), (43, tnt_topo()),
     ]
     celulas.update(dict(novas))
 
